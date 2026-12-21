@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.3
+
+- **Fixed:** after an update, phones could keep running the previous version's code for up
+  to a week (the app's JavaScript was cached for 7 days under the same name), so new
+  buttons like the terminal's Copy key did nothing. Each build now gets its own file
+  addresses, and anything else is checked with the server on every load.
+- **Fixed:** long-press did nothing on iPhones and iPads (iOS never tells web pages about
+  it). A press held still for half a second now opens the editor, terminal, file and tab
+  menus there. Android was already fine and doesn't get a second menu.
+- **Fixed:** copying on iOS. The copy now happens during the tap itself, which iOS insists
+  on; before, it ran a moment later and could be refused.
+
 ## 0.3.2
 
 - **Fixed:** copy and paste on phones. The terminal gets a **Copy** key that shows its text in a

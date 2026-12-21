@@ -396,7 +396,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise ApiError(404, "No such endpoint")
                 fn(q)
             elif method == "get":
-                self._static(route)
+                self._static(route, q)
             else:
                 raise ApiError(405, "Method not allowed")
         except ApiError as err:
@@ -429,18 +429,46 @@ class Handler(BaseHTTPRequestHandler):
         ".png": "image/png", ".json": "application/json", ".map": "application/json",
     }
 
-    def _static(self, route: str):
+    @staticmethod
+    def _asset_tag() -> str:
+        """Changes with every build, so a new version means new URLs for the page's files."""
+        try:
+            return f"{(STATIC_DIR / 'main.js').stat().st_mtime_ns:x}"
+        except OSError:
+            return VERSION
+
+    def _static(self, route: str, q: dict):
         rel = route.lstrip("/") or "index.html"
         target = (STATIC_DIR / rel).resolve()
         if STATIC_DIR not in target.parents or not target.is_file():
             target = STATIC_DIR / "index.html"  # single page app
         ctype = self.CTYPES.get(target.suffix, "application/octet-stream")
-        extra = {"Cache-Control": "no-cache" if target.suffix == ".html" else "public, max-age=604800"}
+        tag = self._asset_tag()
+        if target.name == "index.html":
+            # Stamp the build on the page's files. Without it, a phone could keep running last
+            # week's JavaScript after an update (the page itself is never cached).
+            body = target.read_bytes()
+            for name in (b"main.js", b"main.css"):
+                body = body.replace(b'"' + name + b'"', b'"' + name + b"?v=" + tag.encode() + b'"')
+            self._send(200, body, ctype, {"Cache-Control": "no-cache"})
+            return
+        extra = {"Vary": "Accept-Encoding"}
         gz = target.with_name(target.name + ".gz")
         if gz.is_file() and "gzip" in (self.headers.get("Accept-Encoding") or ""):
             extra["Content-Encoding"] = "gzip"
-            extra["Vary"] = "Accept-Encoding"
             target = gz
+        st = target.stat()
+        etag = f'"{st.st_size:x}-{st.st_mtime_ns:x}"'
+        # Stamped URLs never change. Anything else (fonts, an old tab) checks back each time.
+        extra["Cache-Control"] = "public, max-age=31536000, immutable" if q.get("v") == tag else "no-cache"
+        extra["ETag"] = etag
+        if etag in (self.headers.get("If-None-Match") or ""):
+            self.send_response(304)
+            for k, v in extra.items():
+                if k != "Content-Encoding":
+                    self.send_header(k, v)
+            self.end_headers()
+            return
         self._send(200, target.read_bytes(), ctype, extra)
 
     # ---- info

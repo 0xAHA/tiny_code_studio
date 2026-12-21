@@ -18,7 +18,9 @@ import 'monaco-editor/languages/features/json/register';
 self.MonacoEnvironment = {
   getWorker(_moduleId, label) {
     const file = label === 'json' ? './json.worker.js' : './editor.worker.js';
-    return new Worker(new URL(file, import.meta.url), { type: 'module' });
+    const url = new URL(file, import.meta.url);
+    url.search = new URL(import.meta.url).search; // same build stamp as main.js
+    return new Worker(url, { type: 'module' });
   },
 };
 

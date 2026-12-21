@@ -58,7 +58,8 @@ Open it with Ctrl+`, the terminal button in the status bar, or the **Terminal** 
   file with `bash`. Right-click a folder in the file tree for **Open in Terminal**.
 - On a phone there's an extra row of keys: Esc, Tab, Ctrl+C, the arrows, Copy and Paste.
   A terminal can't be selected by touch, so **Copy** shows its text in a plain box: long-press
-  to select, then Copy (nothing selected copies it all). **Paste** opens a box to long-press
+  to select, then Copy (nothing selected copies it all). Long-press the terminal, the editor,
+  a file or a tab for its menu. **Paste** opens a box to long-press
   and Paste into, because phones and the HA app don't let pages read the clipboard.
 - Your home folder (`/data/home`: shell history, `.gitconfig`, `.ssh`) survives updates.
   Anything else you install with `apk` or `pip` is gone after an update or restart.
