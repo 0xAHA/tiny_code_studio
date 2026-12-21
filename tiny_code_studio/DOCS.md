@@ -50,13 +50,16 @@ Open it with Ctrl+`, the terminal button in the status bar, or the **Terminal** 
   Terminal & SSH app.
 - **Copy and paste:** select text and press Ctrl+C (or Ctrl+Shift+C) to copy. With no
   selection, Ctrl+C interrupts the running command as usual. Ctrl+V pastes. Right-click
-  for Copy, Paste, Select All, Clear and Kill.
+  for Copy, Paste, Select All, Copy Text…, Clear and Kill.
 - **It keeps running.** Hiding the panel, reloading the page or switching to another Home
   Assistant page doesn't stop the shell; coming back reconnects with the recent output. A
   terminal nobody has looked at for 30 minutes is closed. Restarting the app ends it.
 - **Run Active File** (Terminal menu) runs the open `.py` file with `python3` or `.sh`
   file with `bash`. Right-click a folder in the file tree for **Open in Terminal**.
-- On a phone there's an extra row of keys: Esc, Tab, Ctrl+C, the arrows and Paste.
+- On a phone there's an extra row of keys: Esc, Tab, Ctrl+C, the arrows, Copy and Paste.
+  A terminal can't be selected by touch, so **Copy** shows its text in a plain box: long-press
+  to select, then Copy (nothing selected copies it all). **Paste** opens a box to long-press
+  and Paste into, because phones and the HA app don't let pages read the clipboard.
 - Your home folder (`/data/home`: shell history, `.gitconfig`, `.ssh`) survives updates.
   Anything else you install with `apk` or `pip` is gone after an update or restart.
 - The terminal needs the app's Supervisor role set to `manager` for the `ha` command, like
@@ -65,8 +68,8 @@ Open it with Ctrl+`, the terminal button in the status bar, or the **Terminal** 
 
 ## Folders
 
-The app can see `homeassistant` (your config), `addon_configs`, `share` and `ssl`. It only
-works through the Home Assistant sidebar and is limited to admins.
+The app can see `homeassistant` (your config), `app_configs` (other apps' settings), `share`
+and `ssl`. It only works through the Home Assistant sidebar and is limited to admins.
 
 ## Options
 

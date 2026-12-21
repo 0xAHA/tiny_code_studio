@@ -9,7 +9,7 @@ import { languageName, monaco } from './monaco.js';
 import { quickOpen } from './quickopen.js';
 import { SearchView } from './search.js';
 import { menuBar } from './menubar.js';
-import { contextMenu, copyText, dialog, el, toast } from './ui.js';
+import { contextMenu, copySheet, copyText, dialog, el, isTouch, readClipboard, toast } from './ui.js';
 import { Workspace } from './workspace.js';
 
 const $ = (id) => document.getElementById(id);
@@ -152,7 +152,7 @@ async function boot() {
     const file = './terminal.js'; // a variable, so esbuild leaves it as a separate download
     termLoading ||= import(file).then(({ TerminalView }) => {
       termView = new TerminalView($('term-host'), {
-        fontSize: Math.max(10, opts.font_size - 1), dark: isDark(), ui: { contextMenu, copyText, toast },
+        fontSize: Math.max(10, opts.font_size - 1), dark: isDark(), ui: { contextMenu, copyText, copySheet, readClipboard, toast },
       });
       return termView;
     }).catch((err) => {
@@ -218,6 +218,7 @@ async function boot() {
       }
       const key = e.target.closest('[data-key]')?.dataset.key;
       if (key === 'paste') termView?.paste();
+      else if (key === 'copy') termView?.copyText();
       else if (key) termView?.key(key);
     });
     // Phone keys must not steal focus from the terminal (that would close the keyboard).
@@ -323,6 +324,39 @@ async function boot() {
   };
   const cmd = (id, label, extra = {}) => ({ label, kb: byId[id].kb, run: byId[id].run, ...extra });
   const textItem = (label, action, kb) => ({ label, kb, enabled: hasText, run: inEditor(action) });
+
+  // Clipboard for menus. Monaco's own menu Paste has to read the clipboard, which phones and the
+  // HA app refuse, so ours falls back to a paste box. Copy with no selection takes the line.
+  async function editorCopy(cut = false) {
+    if (!hasText()) return;
+    const model = editor.getModel();
+    const sels = editor.getSelections().filter((s) => !s.isEmpty());
+    const text = sels.length
+      ? sels.map((s) => model.getValueInRange(s)).join(model.getEOL())
+      : model.getLineContent(editor.getPosition().lineNumber) + model.getEOL();
+    if (!(await copyText(text))) {
+      toast('The browser blocked copying here', 'warn');
+      return;
+    }
+    if (!cut || editor.getOption(monaco.editor.EditorOption.readOnly)) return;
+    editor.focus();
+    editor.pushUndoStop();
+    if (sels.length) editor.executeEdits('cut', sels.map((range) => ({ range, text: '' })));
+    else editor.trigger('menu', 'editor.action.deleteLines', null);
+    editor.pushUndoStop();
+  }
+  async function editorPaste() {
+    if (!hasText()) return;
+    const text = await readClipboard('Paste into editor');
+    if (!text) return;
+    editor.focus();
+    editor.trigger('menu', 'paste', { text, pasteOnNewLine: false, multicursorText: null });
+  }
+  const clipItems = () => [
+    { label: 'Cut', kb: 'Ctrl+X', enabled: hasText, run: () => editorCopy(true) },
+    { label: 'Copy', kb: 'Ctrl+C', enabled: hasText, run: () => editorCopy() },
+    { label: 'Paste', kb: 'Ctrl+V', enabled: hasText, run: editorPaste },
+  ];
   const ha = { enabled: () => info.ha };
   const DOCS = 'https://github.com/0xAHA/tiny_code_studio/blob/main/tiny_code_studio/DOCS.md';
   const menus = menuBar($('menubar'), [
@@ -347,9 +381,7 @@ async function boot() {
       textItem('Undo', 'undo', 'Ctrl+Z'),
       textItem('Redo', 'redo', 'Ctrl+Y'),
       '-',
-      textItem('Cut', 'editor.action.clipboardCutAction', 'Ctrl+X'),
-      textItem('Copy', 'editor.action.clipboardCopyAction', 'Ctrl+C'),
-      textItem('Paste', 'editor.action.clipboardPasteAction', 'Ctrl+V'),
+      ...clipItems(),
       '-',
       textItem('Find', 'actions.find', 'Ctrl+F'),
       textItem('Replace', 'editor.action.startFindReplaceAction', 'Ctrl+H'),
@@ -357,6 +389,8 @@ async function boot() {
       '-',
       textItem('Toggle Line Comment', 'editor.action.commentLine', 'Ctrl+/'),
       textItem('Select All', 'editor.action.selectAll', 'Ctrl+A'),
+      textItem('Expand Selection', 'editor.action.smartSelect.expand', 'Shift+Alt+→'),
+      textItem('Shrink Selection', 'editor.action.smartSelect.shrink', 'Shift+Alt+←'),
     ] },
     { label: 'View', items: [
       { label: 'Command Palette…', kb: 'Ctrl+Shift+P', run: palette },
@@ -404,6 +438,21 @@ async function boot() {
       { label: 'About', run: showAbout },
     ] },
   ]);
+
+  // Phones: a long-press in the editor gets our menu, whose Paste works without clipboard
+  // access (Monaco's doesn't). Double-tap a word, then Expand Selection to grow it.
+  if (isTouch()) {
+    editor.updateOptions({ contextmenu: false });
+    editor.onContextMenu(({ event }) => contextMenu(event.posx, event.posy, [
+      ...clipItems(),
+      '-',
+      textItem('Select All', 'editor.action.selectAll'),
+      textItem('Expand Selection', 'editor.action.smartSelect.expand'),
+      textItem('Shrink Selection', 'editor.action.smartSelect.shrink'),
+      '-',
+      { label: 'Command Palette', run: palette },
+    ]));
+  }
 
   function showShortcuts() {
     const rows = [
