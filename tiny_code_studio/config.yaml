@@ -1,0 +1,49 @@
+name: Tiny Code Studio
+version: "0.1.0"
+slug: tiny_code_studio
+description: Featherweight VS Code-style editor for your config. Big editor energy, tiny RAM bill.
+url: https://github.com/0xAHA/tiny_code_studio/tree/main/tiny_code_studio
+arch:
+  - aarch64
+  - amd64
+init: false
+startup: application
+boot: auto
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:code-braces
+panel_title: Tiny Code
+panel_admin: true
+homeassistant_api: true
+watchdog: tcp://[HOST]:[PORT:8099]
+map:
+  - type: homeassistant_config
+    read_only: false
+  - type: all_addon_configs
+    read_only: false
+  - type: share
+    read_only: false
+  - type: ssl
+    read_only: false
+options:
+  theme: auto
+  font_size: 14
+  minimap: true
+  word_wrap: false
+  tab_size: 2
+  search_exclude:
+    - .storage
+    - tts
+    - "*.log"
+    - "*.log.*"
+    - home-assistant_v2.db*
+  log_level: info
+schema:
+  theme: list(auto|dark|light)
+  font_size: int(10,28)
+  minimap: bool
+  word_wrap: bool
+  tab_size: int(1,8)
+  search_exclude:
+    - str
+  log_level: list(debug|info|warning|error)

@@ -1,0 +1,24 @@
+configuration:
+  theme:
+    name: Theme
+    description: auto follows your device's light/dark setting.
+  font_size:
+    name: Font size
+    description: Editor font size in pixels.
+  minimap:
+    name: Minimap
+    description: Show the code overview strip on the right (always hidden on phones).
+  word_wrap:
+    name: Word wrap
+    description: Wrap long lines instead of scrolling sideways.
+  tab_size:
+    name: Tab size
+    description: Default indent width for new files. Existing files keep their own indentation.
+  search_exclude:
+    name: Search excludes
+    description: >-
+      Glob patterns skipped by quick open and find-in-files. They match a name
+      (tts), a path inside a folder (www/community/*) or a full path (share/*).
+  log_level:
+    name: Log level
+    description: How chatty the app log should be.

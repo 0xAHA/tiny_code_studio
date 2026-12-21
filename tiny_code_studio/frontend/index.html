@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tiny Code Studio</title>
+  <link rel="icon" href="favicon.svg">
+  <link rel="stylesheet" href="main.css">
+  <script type="module" src="main.js"></script>
+</head>
+<body class="theme-dark">
+  <div id="app">
+    <header id="titlebar">
+      <button id="toggle-sidebar" class="icon-btn codicon codicon-layout-sidebar-left" title="Toggle sidebar (Ctrl+B)"></button>
+      <img src="favicon.svg" alt="" class="brand-icon">
+      <span class="brand">Tiny Code Studio</span>
+      <span id="title-path"></span>
+      <span class="spacer"></span>
+      <div id="ha-actions">
+        <button data-ha="check" title="Check configuration"><span class="codicon codicon-pass"></span><span class="label">Check config</span></button>
+        <button data-ha="reload" title="Reload all YAML configuration"><span class="codicon codicon-refresh"></span><span class="label">Reload YAML</span></button>
+        <button data-ha="restart" title="Check config, then restart Home Assistant"><span class="codicon codicon-debug-restart"></span><span class="label">Restart</span></button>
+      </div>
+    </header>
+
+    <div id="workbench">
+      <nav id="activitybar">
+        <button data-view="explorer" class="codicon codicon-files active" title="Explorer (Ctrl+Shift+E)"></button>
+        <button data-view="search" class="codicon codicon-search" title="Search (Ctrl+Shift+F)"></button>
+      </nav>
+
+      <aside id="sidebar">
+        <section id="view-explorer" class="view">
+          <div class="view-title">
+            <span>Explorer</span>
+            <span class="view-actions">
+              <button data-act="new-file" class="icon-btn codicon codicon-new-file" title="New file"></button>
+              <button data-act="new-folder" class="icon-btn codicon codicon-new-folder" title="New folder"></button>
+              <button data-act="upload" class="icon-btn codicon codicon-cloud-upload" title="Upload files"></button>
+              <button data-act="refresh" class="icon-btn codicon codicon-refresh" title="Refresh"></button>
+              <button data-act="collapse" class="icon-btn codicon codicon-collapse-all" title="Collapse all"></button>
+            </span>
+          </div>
+          <div id="tree" tabindex="0" role="tree"></div>
+          <input type="file" id="upload-input" multiple hidden>
+        </section>
+
+        <section id="view-search" class="view" hidden>
+          <div class="view-title"><span>Search</span></div>
+          <div class="search-form">
+            <div class="input-wrap">
+              <input id="search-q" type="text" placeholder="Search" spellcheck="false">
+              <button id="search-case" class="toggle codicon codicon-case-sensitive" title="Match case"></button>
+              <button id="search-regex" class="toggle codicon codicon-regex" title="Use regular expression"></button>
+            </div>
+            <input id="search-include" type="text" placeholder="files to include, e.g. *.yaml" spellcheck="false">
+          </div>
+          <div id="search-summary"></div>
+          <div id="search-results"></div>
+        </section>
+      </aside>
+      <div id="sash" title="Drag to resize"></div>
+
+      <main id="main">
+        <div id="tabs" role="tablist"></div>
+        <div id="editor-host">
+          <div id="editor"></div>
+          <div id="image-view" hidden><img alt=""></div>
+          <div id="welcome">
+            <img src="favicon.svg" alt="" class="welcome-logo">
+            <h1>Tiny Code Studio</h1>
+            <p class="tagline">Big editor energy, tiny RAM bill.</p>
+            <div class="welcome-cols">
+              <div>
+                <h2>Shortcuts</h2>
+                <dl class="keys">
+                  <dt>Ctrl P</dt><dd>Quick open a file</dd>
+                  <dt>Ctrl Shift P / F1</dt><dd>Command palette</dd>
+                  <dt>Ctrl S</dt><dd>Save</dd>
+                  <dt>Ctrl Shift F</dt><dd>Search all files</dd>
+                  <dt>Ctrl Space</dt><dd>Entity &amp; action suggestions</dd>
+                  <dt>Ctrl B</dt><dd>Toggle sidebar</dd>
+                  <dt>Alt W</dt><dd>Close tab</dd>
+                </dl>
+              </div>
+              <div>
+                <h2>Recent</h2>
+                <ul id="recent"></ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <footer id="statusbar">
+      <span id="sb-ha" class="item" title="Home Assistant connection"></span>
+      <span id="sb-problems" class="item clickable" title="Go to next problem"></span>
+      <span class="spacer"></span>
+      <span id="sb-pos" class="item"></span>
+      <span id="sb-indent" class="item"></span>
+      <span id="sb-lang" class="item"></span>
+      <span id="sb-version" class="item"></span>
+    </footer>
+  </div>
+  <div id="overlay-root"></div>
+</body>
+</html>
