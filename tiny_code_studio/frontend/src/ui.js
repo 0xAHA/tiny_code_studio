@@ -90,39 +90,104 @@ export const confirm = (title, message, okLabel = 'OK', kind = 'primary') =>
 export const prompt = (title, value = '', select) =>
   dialog({ title, input: value, select, buttons: [{ label: 'Cancel', value: null }, { label: 'OK', value: true, kind: 'primary' }] });
 
-let openMenu;
-export function contextMenu(x, y, items) {
-  openMenu?.();
-  const menu = el('div', { class: 'ctxmenu', role: 'menu' });
-  for (const it of items) {
+let openMenu = null;
+export const closeMenu = () => openMenu?.();
+
+const flag = (v) => (typeof v === 'function' ? v() : v);
+
+/**
+ * Popup menu at (x, y). items: {label, kb, run, hidden, enabled, checked} | {header} | '-'
+ * (hidden/enabled/checked may be functions). Mouse, touch and keyboard (arrows,
+ * Enter, Escape). The menu never takes focus, so the editor keeps its selection.
+ * opts: onClose(), onArrow(dir) for ←/→, ignore (element whose clicks don't close it).
+ */
+export function contextMenu(x, y, items, opts = {}) {
+  closeMenu();
+  const menu = el('div', { class: `ctxmenu ${opts.className || ''}`, role: 'menu' });
+  const shown = items.filter((it) => it && (it === '-' || !flag(it.hidden)));
+  const checks = shown.some((it) => it.checked !== undefined);
+  const buttons = [];
+  for (const it of shown) {
     if (it === '-') {
-      menu.append(el('hr'));
+      if (menu.lastChild && menu.lastChild.tagName !== 'HR') menu.append(el('hr'));
       continue;
     }
-    if (!it || it.hidden) continue;
-    menu.append(el('button', {
+    if (it.header) {
+      if (menu.lastChild?.tagName === 'HR') menu.lastChild.remove();
+      menu.append(el('div', { class: 'menu-header', text: it.header }));
+      continue;
+    }
+    const checked = flag(it.checked);
+    const b = el('button', {
+      role: checks ? 'menuitemcheckbox' : 'menuitem',
+      'aria-checked': checks ? String(!!checked) : undefined,
+      disabled: it.enabled !== undefined && !flag(it.enabled),
       onclick: () => {
         close();
         it.run();
       },
-    }, el('span', { text: it.label }), it.kb && el('span', { class: 'kb', text: it.kb })));
+    },
+    checks && el('span', { class: `check codicon ${checked ? 'codicon-check' : ''}` }),
+    el('span', { class: 'label', text: it.label }),
+    it.kb && el('span', { class: 'kb', text: it.kb }));
+    if (!b.disabled) {
+      const i = buttons.push(b) - 1;
+      b.addEventListener('pointermove', () => setActive(i));
+    }
+    menu.append(b);
   }
-  const close = () => {
-    menu.remove();
-    window.removeEventListener('mousedown', outside, true);
-    window.removeEventListener('blur', close);
-    openMenu = null;
+  if (menu.lastChild?.tagName === 'HR') menu.lastChild.remove();
+
+  let active = -1;
+  function setActive(i) {
+    buttons[active]?.classList.remove('active');
+    active = i;
+    buttons[active]?.classList.add('active');
+    buttons[active]?.scrollIntoView({ block: 'nearest' });
+  }
+  const step = (d) => buttons.length && setActive((active + d + buttons.length) % buttons.length);
+  const keys = (e) => {
+    const k = e.key;
+    if (k === 'ArrowDown') step(1);
+    else if (k === 'ArrowUp') step(active < 0 ? 0 : -1);
+    else if (k === 'Home') setActive(0);
+    else if (k === 'End') setActive(buttons.length - 1);
+    else if (k === 'Enter' || k === ' ') buttons[active]?.click();
+    else if (k === 'Escape') close();
+    else if ((k === 'ArrowLeft' || k === 'ArrowRight') && opts.onArrow) opts.onArrow(k === 'ArrowLeft' ? -1 : 1);
+    else if (k === 'Tab') close();
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
   };
-  const outside = (e) => !menu.contains(e.target) && close();
+  const outside = (e) => !menu.contains(e.target) && !opts.ignore?.contains(e.target) && close();
+  const close = () => {
+    if (openMenu !== close) return;
+    openMenu = null;
+    menu.remove();
+    window.removeEventListener('pointerdown', outside, true);
+    window.removeEventListener('keydown', keys, true);
+    window.removeEventListener('blur', close);
+    window.removeEventListener('resize', close);
+    opts.onClose?.();
+  };
+  menu.addEventListener('mousedown', (e) => e.preventDefault()); // keep focus where it was
   root().append(menu);
+  // Too tall for the space below? Scroll inside it rather than sliding up over its anchor.
+  const below = innerHeight - y - 6;
+  if (menu.offsetHeight > below && below >= 180) menu.style.maxHeight = `${below}px`;
   const r = menu.getBoundingClientRect();
-  menu.style.left = `${Math.min(x, innerWidth - r.width - 4)}px`;
-  menu.style.top = `${Math.min(y, innerHeight - r.height - 4)}px`;
-  setTimeout(() => {
-    window.addEventListener('mousedown', outside, true);
-    window.addEventListener('blur', close);
-  });
+  menu.style.left = `${Math.max(4, Math.min(x, innerWidth - r.width - 4))}px`;
+  menu.style.top = `${Math.max(4, Math.min(y, innerHeight - r.height - 4))}px`;
   openMenu = close;
+  window.addEventListener('keydown', keys, true);
+  setTimeout(() => {
+    if (openMenu !== close) return;
+    window.addEventListener('pointerdown', outside, true);
+    window.addEventListener('blur', close);
+    window.addEventListener('resize', close);
+  });
+  return { close, step };
 }
 
 export function debounce(fn, ms) {

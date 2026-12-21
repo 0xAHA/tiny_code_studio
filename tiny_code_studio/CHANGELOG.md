@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.0
+
+- **Fixed:** the app couldn't reach Home Assistant ("No Home Assistant" in the status bar), so
+  entity hints, Check config, Reload YAML and Restart were missing. The base image's init
+  clears environment variables before starting the app; the server now reads them from
+  where s6 keeps them. The status bar also shows the real version instead of `vdev`.
+- **New:** a menu bar (File, Edit, View, Go, Home Assistant, Help), so saving and friends no
+  longer need a keyboard. On phones it folds into one ☰ menu. F10 opens it from the keyboard.
+- **Fixed:** the editor's right-click menu was see-through. Menus now have a proper
+  background, border and shadow in both themes.
+- Menus show disabled items, checkmarks (word wrap, minimap, sidebar) and work with the arrow keys.
+
 ## 0.1.1
 
 - Removed the deprecated `build.yaml`. The Dockerfile now builds on Home Assistant's

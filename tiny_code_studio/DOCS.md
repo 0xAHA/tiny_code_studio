@@ -12,6 +12,7 @@ no CPU.
 
 ## What you get
 
+- A menu bar (File, Edit, View, Go, Home Assistant, Help). On a phone it folds into one ☰ menu
 - Tabs, a file tree, multi-cursor editing, find and replace, minimap, folding, sticky scroll
 - YAML checking that understands `!include`, `!secret`, `!input` and the rest
 - Autocomplete for entity IDs and actions, with friendly names and live states. Hover an entity to see its state
@@ -35,6 +36,7 @@ no CPU.
 | Ctrl+B | Toggle the sidebar |
 | Alt+W | Close the tab |
 | Alt+Z | Toggle word wrap |
+| F10 | Open the menu bar (then the arrow keys) |
 
 ## Folders
 
