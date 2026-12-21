@@ -2,7 +2,7 @@
 import { api, basename, dirname, extname } from './api.js';
 import { hintUnknownEntities } from './ha.js';
 import { languageFor, monaco } from './monaco.js';
-import { contextMenu, debounce, dialog, el, fileIcon, toast } from './ui.js';
+import { contextMenu, copyText, debounce, dialog, el, fileIcon, toast } from './ui.js';
 import { clearLint, lintYaml } from './yamllint.js';
 
 const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'ico', 'bmp']);
@@ -401,7 +401,7 @@ export class Workspace {
             { label: 'Close all', run: () => this.closeMany(this.tabs) },
             '-',
             { label: 'Reveal in explorer', run: () => this.hooks.reveal?.(t.path) },
-            { label: 'Copy path', run: () => navigator.clipboard?.writeText(t.path) },
+            { label: 'Copy path', run: () => copyText(t.path) },
             { label: 'Revert file', hidden: t.kind !== 'text', run: () => this.revert(t) },
           ]);
         },

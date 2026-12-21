@@ -23,6 +23,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+import terminal
+
 # s6-overlay (Home Assistant's base image init) wipes the environment before it
 # starts CMD, keeping a copy here. Without this we'd never see SUPERVISOR_TOKEN.
 S6_ENV_DIR = Path("/run/s6/container_environment")
@@ -52,6 +54,9 @@ ALLOW_ALL_CLIENTS = env("TCS_ALLOW_ALL") == "1"
 
 HA_URL = env("TCS_HA_URL", "http://supervisor/core/api").rstrip("/")
 HA_TOKEN = env("TCS_HA_TOKEN") or env("SUPERVISOR_TOKEN") or env("HASSIO_TOKEN") or ""
+
+# The terminal's home lives in /data so history, .gitconfig and .ssh survive updates.
+TERM_HOME = env("TCS_HOME", "/data/home")
 
 MAX_OPEN_BYTES = 5 * 1024 * 1024
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
@@ -83,6 +88,7 @@ def load_options() -> dict:
         "tab_size": 2,
         "search_exclude": [".storage", "tts", "*.log", "*.log.*", "home-assistant_v2.db*"],
         "log_level": "info",
+        "terminal": True,
     }
     try:
         opts.update(json.loads(OPTIONS_FILE.read_text()))
@@ -109,6 +115,32 @@ def load_roots() -> dict[str, Path]:
 
 
 ROOTS = load_roots()
+
+
+def shell_setup() -> tuple[list[str], str, dict[str, str]]:
+    """argv, starting folder and environment for a terminal session."""
+    env: dict[str, str] = {}
+    # Hand the shell the real container environment (s6 hid it from us): the `ha` CLI
+    # needs SUPERVISOR_TOKEN, and scripts expect the usual variables.
+    if S6_ENV_DIR.is_dir():
+        for f in S6_ENV_DIR.iterdir():
+            try:
+                env[f.name] = f.read_text(encoding="utf-8")
+            except OSError:
+                pass
+    env.update(os.environ)
+    for k in [k for k in env if k.startswith("TCS_")]:
+        del env[k]
+    home = TERM_HOME
+    try:
+        Path(home).mkdir(parents=True, exist_ok=True)
+    except OSError:
+        home = env.get("HOME") or "/root"
+    shell = next((s for s in ("/bin/bash", "/bin/sh") if os.access(s, os.X_OK)), "/bin/sh")
+    env.update(HOME=home, SHELL=shell, TERM="xterm-256color", COLORTERM="truecolor",
+               LANG=env.get("LANG") or "C.UTF-8", TINY_CODE_STUDIO=VERSION)
+    cwd = str(ROOTS.get("homeassistant") or next(iter(ROOTS.values()), home))
+    return [shell, "-l"], cwd, env
 
 
 # --------------------------------------------------------------------------- paths
@@ -415,7 +447,19 @@ class Handler(BaseHTTPRequestHandler):
             "roots": list(ROOTS.keys()),
             "options": {k: OPTIONS[k] for k in ("theme", "font_size", "minimap", "word_wrap", "tab_size")},
             "ha": HA.available,
+            "terminal": bool(OPTIONS.get("terminal", True)),
+            "paths": {k: str(v) for k, v in ROOTS.items()},
         })
+
+    # ---- terminal
+
+    def api_get_term(self, q):
+        if not OPTIONS.get("terminal", True):
+            raise ApiError(403, "The terminal is switched off in the app options")
+        if self.headers.get("Upgrade", "").lower() != "websocket" or not self.headers.get("Sec-WebSocket-Key"):
+            raise ApiError(400, "This endpoint speaks WebSocket only")
+        argv, cwd, env_ = shell_setup()
+        terminal.serve(self, q, argv, cwd, env_)
 
     # ---- files
 

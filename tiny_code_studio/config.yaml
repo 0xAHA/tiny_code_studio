@@ -1,5 +1,5 @@
 name: Tiny Code Studio
-version: "0.2.0"
+version: "0.3.0"
 slug: tiny_code_studio
 description: Featherweight VS Code-style editor for your config. Big editor energy, tiny RAM bill.
 url: https://github.com/0xAHA/tiny_code_studio/tree/main/tiny_code_studio
@@ -15,6 +15,9 @@ panel_icon: mdi:code-braces
 panel_title: Tiny Code
 panel_admin: true
 homeassistant_api: true
+# For the terminal's `ha` command (same role as the official Terminal & SSH app).
+hassio_api: true
+hassio_role: manager
 watchdog: tcp://[HOST]:[PORT:8099]
 map:
   - type: homeassistant_config
@@ -31,6 +34,7 @@ options:
   minimap: true
   word_wrap: false
   tab_size: 2
+  terminal: true
   search_exclude:
     - .storage
     - tts
@@ -44,6 +48,7 @@ schema:
   minimap: bool
   word_wrap: bool
   tab_size: int(1,8)
+  terminal: bool
   search_exclude:
     - str
   log_level: list(debug|info|warning|error)

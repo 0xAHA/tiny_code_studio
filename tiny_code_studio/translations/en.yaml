@@ -14,6 +14,11 @@ configuration:
   tab_size:
     name: Tab size
     description: Default indent width for new files. Existing files keep their own indentation.
+  terminal:
+    name: Terminal
+    description: >-
+      Show the terminal panel (Ctrl+`). It is a root shell inside this app with the
+      ha command, opening in your config folder. Turn off to remove it entirely.
   search_exclude:
     name: Search excludes
     description: >-

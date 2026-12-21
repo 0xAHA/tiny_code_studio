@@ -121,6 +121,25 @@ body.sidebar-hidden #sidebar, body.sidebar-hidden #sash { display: none; }
 .tab .close:hover { background: var(--hover); }
 .tab.conflict .tname { color: var(--warn); }
 #editor-host { flex: 1; position: relative; min-height: 0; }
+
+/* ---- bottom panel (terminal) */
+#panel-sash { height: 4px; cursor: row-resize; flex: none; margin: -2px 0; z-index: 5; position: relative; }
+#panel-sash:hover, #panel-sash.dragging { background: var(--accent); }
+#panel { height: var(--panel-h, 240px); min-height: 90px; max-height: calc(100% - 60px); display: flex; flex-direction: column; flex: none; border-top: 1px solid var(--border); background: var(--bg); }
+#panel[hidden], #panel-sash[hidden] { display: none; }
+body.panel-max #editor-host, body.panel-max #tabs, body.panel-max #panel-sash { display: none; }
+body.panel-max #panel { flex: 1; max-height: none; }
+.panel-title { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px 0 12px; flex: none; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--fg-dim); }
+.panel-title > span:nth-child(2) { color: var(--fg-strong); }
+#term-host { flex: 1; min-height: 0; padding: 2px 0 0 12px; overflow: hidden; }
+#term-host .xterm { height: 100%; }
+#term-host .xterm-viewport { background-color: transparent !important; } /* xterm.css paints it black */
+#term-host .xterm-viewport { scrollbar-width: thin; }
+#term-keys { display: none; gap: 4px; padding: 0 8px 4px; flex: none; overflow-x: auto; }
+#term-keys button { flex: none; min-width: 38px; height: 30px; padding: 0 8px; border-radius: 4px; background: var(--input); border: 1px solid var(--border); color: var(--fg-strong); font-size: 12px; }
+@media (pointer: coarse) { #term-keys { display: flex; } }
+#sb-term[hidden] { display: none; }
+#sb-term.on { background: rgba(255, 255, 255, .18); }
 #editor { position: absolute; inset: 0; }
 #image-view { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--bg) repeating-conic-gradient(rgba(128,128,128,.12) 0 25%, transparent 0 50%) 0 0/20px 20px; overflow: auto; }
 #image-view img { max-width: 95%; max-height: 95%; image-rendering: auto; box-shadow: 0 2px 12px var(--shadow); }
@@ -202,5 +221,6 @@ body.sidebar-hidden #sidebar, body.sidebar-hidden #sash { display: none; }
   #menubar .mb-burger { display: inline-flex; }
   #sidebar { position: absolute; left: 46px; top: 0; bottom: 0; z-index: 20; box-shadow: 4px 0 12px var(--shadow); }
   #sash { display: none; }
+  #panel { --panel-h: 45%; }
   #sb-indent, #sb-version, #sb-lang { display: none; }
 }

@@ -1,7 +1,7 @@
 // File explorer: a lazy tree over the mapped folders.
 import { api, dirname, joinPath } from './api.js';
 import { invalidateFileList } from './quickopen.js';
-import { confirm, contextMenu, el, fileIcon, prompt, toast } from './ui.js';
+import { confirm, contextMenu, copyText, el, fileIcon, prompt, toast } from './ui.js';
 
 const EXPANDED_KEY = 'tcs.expanded';
 
@@ -246,7 +246,8 @@ export class Explorer {
       { label: 'Rename…', kb: 'F2', hidden: n.root, run: () => this.rename(n) },
       { label: 'Delete', kb: 'Del', hidden: n.root, run: () => this.remove(n) },
       '-',
-      { label: 'Copy relative path', hidden: n.root, run: () => navigator.clipboard?.writeText(rel) },
+      { label: 'Copy relative path', hidden: n.root, run: () => copyText(rel) },
+      { label: 'Open in Terminal', hidden: !this.openInTerminal, run: () => this.openInTerminal(dir) },
       { label: 'Download', hidden: n.dir, run: () => window.open(api.rawUrl(n.path, true), '_blank') },
       { label: 'Refresh', hidden: !n.dir, run: () => this.refresh(n) },
     ]);

@@ -1,3 +1,4 @@
+import '@xterm/xterm/css/xterm.css';
 import './style.css';
 import { api } from './api.js';
 import { Explorer } from './explorer.js';
@@ -8,7 +9,7 @@ import { languageName, monaco } from './monaco.js';
 import { quickOpen } from './quickopen.js';
 import { SearchView } from './search.js';
 import { menuBar } from './menubar.js';
-import { dialog, el, toast } from './ui.js';
+import { contextMenu, copyText, dialog, el, toast } from './ui.js';
 import { Workspace } from './workspace.js';
 
 const $ = (id) => document.getElementById(id);
@@ -29,6 +30,8 @@ async function boot() {
     return;
   }
   const opts = info.options;
+  const termEnabled = !!info.terminal;
+  let termView = null; // created the first time the terminal panel opens
 
   // ---------------------------------------------------------------- theme
   // Monaco's stock themes leave menus borderless; give them an edge so they don't melt into the page.
@@ -40,6 +43,7 @@ async function boot() {
     document.body.classList.toggle('theme-dark', isDark());
     document.body.classList.toggle('theme-light', !isDark());
     monaco.editor.setTheme(isDark() ? 'tcs-dark' : 'tcs-light');
+    termView?.setTheme(isDark());
   };
   darkQuery.addEventListener('change', applyTheme);
 
@@ -138,6 +142,107 @@ async function boot() {
     sash.addEventListener('pointerup', up, { once: true });
   });
 
+  // ---------------------------------------------------------------- terminal panel
+  const panel = $('panel');
+  const panelSash = $('panel-sash');
+  const panelOpen = () => !panel.hidden;
+  let termLoading = null;
+  const ensureTerminal = () => {
+    if (termView) return Promise.resolve(termView);
+    const file = './terminal.js'; // a variable, so esbuild leaves it as a separate download
+    termLoading ||= import(file).then(({ TerminalView }) => {
+      termView = new TerminalView($('term-host'), {
+        fontSize: Math.max(10, opts.font_size - 1), dark: isDark(), ui: { contextMenu, copyText, toast },
+      });
+      return termView;
+    }).catch((err) => {
+      termLoading = null;
+      toast(`Couldn't load the terminal: ${err.message}`, 'error');
+      throw err;
+    });
+    return termLoading;
+  };
+  async function showPanel(show = true, focus = true) {
+    if (!termEnabled) return null;
+    panel.hidden = !show;
+    panelSash.hidden = !show;
+    $('sb-term').classList.toggle('on', show);
+    localStorage.setItem('tcs.panel', show ? '1' : '0');
+    if (!show) {
+      document.body.classList.remove('panel-max');
+      if (hasText()) editor.focus();
+      return null;
+    }
+    const t = await ensureTerminal().catch(() => null);
+    if (!t) return null;
+    if (focus) t.focus();
+    else t.fitSoon();
+    return t;
+  }
+  const togglePanel = () => showPanel(!panelOpen());
+  const absPath = (vpath) => {
+    const [label, ...rest] = vpath.split('/');
+    const base = info.paths?.[label];
+    return base ? [base.replace(/\/$/, ''), ...rest].join('/') : null;
+  };
+  const shq = (str) => `'${str.replace(/'/g, "'\\''")}'`;
+  const RUNNERS = { py: 'python3', sh: 'bash' };
+  const runner = () => ws.active?.kind === 'text' && RUNNERS[ws.active.path.split('.').pop().toLowerCase()];
+  async function runActiveFile() {
+    const cmd = runner();
+    if (!cmd) return;
+    if (ws.isDirty(ws.active)) await ws.save();
+    if (ws.isDirty(ws.active)) return; // save was cancelled or failed
+    const t = await showPanel(true);
+    t?.run(`${cmd} ${shq(absPath(ws.active.path))}`);
+  }
+  async function openInTerminal(dir) {
+    const t = await showPanel(true);
+    const p = absPath(dir);
+    if (t && p) t.run(`cd ${shq(p)}`);
+  }
+  if (termEnabled) {
+    explorer.openInTerminal = openInTerminal;
+    $('sb-term').hidden = false;
+    $('sb-term').addEventListener('click', togglePanel);
+    panel.addEventListener('click', (e) => {
+      const act = e.target.closest('[data-term]')?.dataset.term;
+      if (act === 'close') showPanel(false);
+      if (act === 'clear') termView?.clear();
+      if (act === 'kill') termView?.kill();
+      if (act === 'max') {
+        const max = document.body.classList.toggle('panel-max');
+        e.target.classList.toggle('codicon-chevron-up', !max);
+        e.target.classList.toggle('codicon-chevron-down', max);
+        termView?.focus();
+      }
+      const key = e.target.closest('[data-key]')?.dataset.key;
+      if (key === 'paste') termView?.paste();
+      else if (key) termView?.key(key);
+    });
+    // Phone keys must not steal focus from the terminal (that would close the keyboard).
+    $('term-keys').addEventListener('mousedown', (e) => e.preventDefault());
+    const savedPanel = parseInt(localStorage.getItem('tcs.panelHeight') || '', 10);
+    if (savedPanel) panel.style.setProperty('--panel-h', `${savedPanel}px`);
+    panelSash.addEventListener('pointerdown', (e) => {
+      panelSash.setPointerCapture(e.pointerId);
+      panelSash.classList.add('dragging');
+      const box = $('main').getBoundingClientRect();
+      const move = (ev) => {
+        const h = Math.max(90, Math.min(box.height - 60, box.bottom - ev.clientY));
+        panel.style.setProperty('--panel-h', `${h}px`);
+      };
+      panelSash.addEventListener('pointermove', move);
+      panelSash.addEventListener('pointerup', () => {
+        panelSash.classList.remove('dragging');
+        panelSash.removeEventListener('pointermove', move);
+        localStorage.setItem('tcs.panelHeight', String(Math.round(panel.getBoundingClientRect().height)));
+      }, { once: true });
+    });
+    // Reopen (and reattach to the same shell) if it was open last time.
+    if (localStorage.getItem('tcs.panel') === '1') setTimeout(() => showPanel(true, false), 0);
+  }
+
   // ---------------------------------------------------------------- commands
   const hasText = () => ws.active?.kind === 'text';
   const commands = [
@@ -155,6 +260,10 @@ async function boot() {
     { id: 'toggleSidebar', label: 'View: Toggle Sidebar', kb: 'Ctrl+B', run: () => setSidebar(!sidebarVisible()) },
     { id: 'reveal', label: 'File: Reveal Active File in Explorer', hidden: () => !ws.active, run: () => { showView('explorer'); explorer.reveal(ws.active.path); } },
     { id: 'wrap', label: 'View: Toggle Word Wrap', kb: 'Alt+Z', run: () => editor.updateOptions({ wordWrap: editor.getOption(monaco.editor.EditorOption.wordWrap) === 'off' ? 'on' : 'off' }) },
+    { id: 'terminal', label: 'View: Toggle Terminal', kb: 'Ctrl+`', hidden: () => !termEnabled, run: togglePanel },
+    { id: 'termRun', label: 'Terminal: Run Active File', hidden: () => !termEnabled || !runner(), run: runActiveFile },
+    { id: 'termClear', label: 'Terminal: Clear', hidden: () => !termEnabled || !termView, run: () => termView.clear() },
+    { id: 'termKill', label: 'Terminal: Kill', hidden: () => !termEnabled || !termView, run: () => termView.kill() },
     { id: 'minimap', label: 'View: Toggle Minimap', run: () => editor.updateOptions({ minimap: { enabled: !editor.getOption(monaco.editor.EditorOption.minimap).enabled } }) },
     { id: 'editorCmds', label: 'Editor: Show All Editor Commands', kb: 'F1', hidden: () => !hasText(), run: () => { editor.focus(); editor.trigger('tcs', 'editor.action.quickCommand'); } },
     { id: 'haCheck', label: 'Home Assistant: Check Configuration', run: () => checkConfig() },
@@ -199,6 +308,7 @@ async function boot() {
     else if (e.altKey && !mod && e.code === 'KeyZ') run = byId.wrap.run;
     else if (e.key === 'F1' && !editor.hasTextFocus()) run = palette;
     else if (e.key === 'F10' && !mod && !e.shiftKey && !e.altKey) run = menus.focusFirst;
+    else if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === 'Backquote' && termEnabled) run = togglePanel;
     if (!run) return;
     e.preventDefault();
     e.stopPropagation();
@@ -254,6 +364,7 @@ async function boot() {
       cmd('explorer', 'Explorer'),
       cmd('findInFiles', 'Search'),
       cmd('toggleSidebar', 'Sidebar', { checked: sidebarVisible }),
+      cmd('terminal', 'Terminal', { checked: panelOpen, hidden: !termEnabled }),
       '-',
       cmd('wrap', 'Word Wrap', { checked: () => editor.getOption(monaco.editor.EditorOption.wordWrap) !== 'off' }),
       cmd('minimap', 'Minimap', { checked: () => editor.getOption(monaco.editor.EditorOption.minimap).enabled }),
@@ -269,6 +380,15 @@ async function boot() {
       textItem('Next Problem', 'editor.action.marker.next', 'F8'),
       textItem('Previous Problem', 'editor.action.marker.prev', 'Shift+F8'),
     ] },
+    ...(termEnabled ? [{ label: 'Terminal', items: [
+      cmd('terminal', 'Show Terminal', { checked: panelOpen }),
+      '-',
+      cmd('termRun', 'Run Active File', { enabled: () => !!runner() }),
+      { label: 'Open Active File\'s Folder', enabled: () => !!ws.active, run: () => openInTerminal(ws.active.path.split('/').slice(0, -1).join('/')) },
+      '-',
+      { label: 'Clear', enabled: () => !!termView && panelOpen(), run: () => termView.clear() },
+      { label: 'Kill Terminal', enabled: () => !!termView, run: () => termView.kill() },
+    ] }] : []),
     { label: 'Home Assistant', items: [
       cmd('haCheck', 'Check Configuration', ha),
       cmd('haReload', 'Reload All YAML', ha),
@@ -292,6 +412,7 @@ async function boot() {
       ['Ctrl+F / Ctrl+H', 'Find / replace'], ['Ctrl+Shift+F', 'Search all files'],
       ['Ctrl+Space', 'Entity & action suggestions'], ['Ctrl+/', 'Toggle comment'],
       ['F8', 'Next problem'], ['Ctrl+B', 'Toggle sidebar'], ['Alt+Z', 'Toggle word wrap'], ['F10', 'Open the menu bar'],
+      ['Ctrl+`', 'Show / hide the terminal'], ['Ctrl+C / Ctrl+V', 'In the terminal: copy (with a selection) / paste'],
     ];
     dialog({
       title: 'Keyboard shortcuts',
