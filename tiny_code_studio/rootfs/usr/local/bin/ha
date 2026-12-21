@@ -1,0 +1,9 @@
+#!/bin/sh
+# Wrapper for the real `ha` (/usr/bin/ha). Supervisor sets SUPERVISOR_SOCKET for every
+# app, but the socket file isn't always there (seen after an app update). `ha` then
+# fails with "no such file or directory" instead of falling back to http://supervisor,
+# so only point it at the socket when the socket really exists.
+if [ -n "${SUPERVISOR_SOCKET:-}" ] && [ ! -S "$SUPERVISOR_SOCKET" ]; then
+    unset SUPERVISOR_SOCKET
+fi
+exec /usr/bin/ha "$@"

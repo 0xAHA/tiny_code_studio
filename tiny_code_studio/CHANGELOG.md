@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1
+
+- **Fixed:** `ha` commands in the terminal failed with "no such file or directory". The
+  Supervisor tells every app to use its private socket, but the socket file can be
+  missing (seen after an app update), and `ha` doesn't fall back by itself. A small
+  wrapper now uses the socket only when it exists, and the normal network route with
+  the app's token otherwise.
+
 ## 0.3.0
 
 - **New:** a terminal panel under the editor (Ctrl+`, the status bar button, or the
