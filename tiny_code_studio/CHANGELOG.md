@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- Removed the deprecated `build.yaml`. The Dockerfile now builds on Home Assistant's
+  multi-arch `base-python` image and sets its own labels, which clears the Supervisor's
+  deprecation warning. No change to the app itself.
+
 ## 0.1.0
 
 - First release.
