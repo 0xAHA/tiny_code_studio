@@ -135,8 +135,8 @@ body.panel-max #panel { flex: 1; max-height: none; }
 #term-host .xterm { height: 100%; }
 #term-host .xterm-viewport { background-color: transparent !important; } /* xterm.css paints it black */
 #term-host .xterm-viewport { scrollbar-width: thin; }
-#term-keys { display: none; gap: 4px; padding: 0 8px 4px; flex: none; overflow-x: auto; }
-#term-keys button { flex: none; min-width: 38px; height: 30px; padding: 0 8px; border-radius: 4px; background: var(--input); border: 1px solid var(--border); color: var(--fg-strong); font-size: 12px; }
+#term-keys { display: none; gap: 3px; padding: 0 6px 4px; flex: none; overflow-x: auto; }
+#term-keys button { flex: none; min-width: 36px; height: 30px; padding: 0 7px; border-radius: 4px; background: var(--input); border: 1px solid var(--border); color: var(--fg-strong); font-size: 12px; }
 @media (pointer: coarse) { #term-keys { display: flex; } }
 #sb-term[hidden] { display: none; }
 #sb-term.on { background: rgba(255, 255, 255, .18); }
@@ -185,6 +185,12 @@ body.panel-max #panel { flex: 1; max-height: none; }
 .dialog .msg { white-space: pre-wrap; margin: 0 0 14px; max-height: 50vh; overflow: auto; }
 .dialog .msg.mono { font-family: var(--mono); font-size: 12px; background: var(--bg); padding: 8px; border-radius: 4px; }
 .dialog input { width: 100%; margin-bottom: 14px; }
+.dialog.wide { width: min(760px, 96vw); margin-top: 6vh; }
+.dialog textarea { display: block; width: 100%; height: min(28vh, 220px); margin-bottom: 14px; resize: vertical; font: 12px/1.45 var(--mono); color: var(--fg-strong); background: var(--input); border: 1px solid var(--border); border-radius: 3px; padding: 6px 8px; outline: none; }
+.dialog textarea[readonly] { height: min(56vh, 480px); background: var(--bg); }
+.dialog textarea:focus { border-color: var(--accent); }
+/* 16px stops iOS zooming the page when a text box gets focus */
+@media (pointer: coarse) { .dialog textarea:not([readonly]), .dialog input { font-size: 16px; } }
 .dialog .buttons { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .dialog .buttons button { padding: 5px 14px; border-radius: 4px; background: var(--input); border: 1px solid var(--border); }
 .dialog .buttons button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }

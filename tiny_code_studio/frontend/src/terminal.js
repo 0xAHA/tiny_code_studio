@@ -23,7 +23,7 @@ const SESSION_KEY = 'tcs.termSession';
 export class TerminalView {
   constructor(host, { fontSize = 13, dark = true, ui }) {
     this.host = host;
-    this.ui = ui; // { contextMenu, copyText, toast }
+    this.ui = ui; // { contextMenu, copyText, copySheet, readClipboard, toast }
     this.term = new Terminal({
       fontFamily: getComputedStyle(document.body).getPropertyValue('--mono').trim() || 'monospace',
       fontSize,
@@ -147,13 +147,35 @@ export class TerminalView {
     this.term.focus();
   }
 
-  async paste() {
-    try {
-      const text = await navigator.clipboard.readText();
-      this.term.paste(text);
-    } catch {
-      this.ui.toast('The browser won\'t let the page read the clipboard. Press Ctrl+V (or long-press, Paste) instead.', 'warn', 6000);
+  /** Scrollback and screen as plain text, with wrapped lines joined back up. */
+  text() {
+    const buf = this.term.buffer.active;
+    const lines = [];
+    let cur = null;
+    for (let i = 0; i < buf.length; i++) {
+      const line = buf.getLine(i);
+      if (!line) continue;
+      const part = line.translateToString(false);
+      if (line.isWrapped && cur !== null) {
+        cur += part;
+      } else {
+        if (cur !== null) lines.push(cur.trimEnd());
+        cur = part;
+      }
     }
+    if (cur !== null) lines.push(cur.trimEnd());
+    while (lines.length && !lines[lines.length - 1]) lines.pop();
+    return lines.join('\n');
+  }
+
+  /** Copying for fingers: xterm can't be selected by touch, a plain text box can. */
+  copyText() {
+    this.ui.copySheet('Copy from terminal', this.text());
+  }
+
+  async paste() {
+    const text = await this.ui.readClipboard('Paste into terminal');
+    if (text) this.term.paste(text);
     this.term.focus();
   }
 
@@ -162,6 +184,7 @@ export class TerminalView {
       { label: 'Copy', kb: 'Ctrl+C', enabled: () => this.term.hasSelection(), run: () => this.copy() },
       { label: 'Paste', kb: 'Ctrl+V', run: () => this.paste() },
       { label: 'Select All', run: () => this.term.selectAll() },
+      { label: 'Copy Text…', run: () => this.copyText() },
       '-',
       { label: 'Clear', run: () => this.clear() },
       { label: this.ended ? 'New Terminal' : 'Kill Terminal', run: () => this.kill() },

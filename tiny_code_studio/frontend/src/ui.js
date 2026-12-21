@@ -29,14 +29,19 @@ export function toast(message, kind = 'info', ms = 3500) {
   return t;
 }
 
+/** Phones and tablets: no mouse, so no drag-selecting and usually no clipboard reading. */
+export const isTouch = () => matchMedia('(pointer: coarse)').matches;
+
 /**
  * Modal dialog. buttons: [{label, value, kind}] - resolves with the clicked value,
- * or null on Escape/backdrop. With `input`, resolves with the text (or null).
+ * or null on Escape/backdrop. With `input` (one line) or `area` ({value, readonly,
+ * placeholder}: a text box), resolves with the text, or with pick(field) if given.
  */
-export function dialog({ title, message, mono = false, input, select, buttons }) {
+export function dialog({ title, message, mono = false, input, select, area, pick, buttons }) {
   return new Promise((resolve) => {
     const prevFocus = document.activeElement;
     let field;
+    const value = () => (pick ? pick(field) : field.value);
     const done = (value) => {
       backdrop.remove();
       document.removeEventListener('keydown', onKey, true);
@@ -49,17 +54,25 @@ export function dialog({ title, message, mono = false, input, select, buttons })
         e.stopPropagation();
         done(null);
       } else if (e.key === 'Enter' && !e.isComposing) {
+        if (e.target === field && area && !(e.ctrlKey || e.metaKey)) return; // a new line
         e.preventDefault();
         e.stopPropagation();
         const primary = buttons.find((b) => b.kind === 'primary' || b.kind === 'danger') || buttons[0];
-        done(field ? (primary.value === null ? null : field.value) : primary.value);
+        done(field ? (primary.value === null ? null : value()) : primary.value);
       }
     };
-    const box = el('div', { class: 'dialog', role: 'dialog' },
+    const box = el('div', { class: area ? 'dialog wide' : 'dialog', role: 'dialog' },
       title && el('h3', { text: title }),
       message && el('div', { class: `msg${mono ? ' mono' : ''}`, text: message }),
     );
-    if (input !== undefined) {
+    if (area) {
+      field = el('textarea', {
+        spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off',
+        readonly: !!area.readonly, placeholder: area.placeholder,
+      });
+      field.value = area.value || '';
+      box.append(field);
+    } else if (input !== undefined) {
       field = el('input', { type: 'text', value: input, spellcheck: 'false' });
       box.append(field);
     }
@@ -67,13 +80,18 @@ export function dialog({ title, message, mono = false, input, select, buttons })
       buttons.map((b) => el('button', {
         class: b.kind || '',
         text: b.label,
-        onclick: () => done(field && b.value !== null ? field.value : b.value),
+        onclick: () => done(field && b.value !== null ? value() : b.value),
       })),
     ));
     const backdrop = el('div', { class: 'backdrop', onmousedown: (e) => e.target === backdrop && done(null) }, box);
     root().append(backdrop);
     document.addEventListener('keydown', onKey, true);
-    if (field) {
+    if (area?.readonly) {
+      field.scrollTop = field.scrollHeight; // newest output first in view
+      box.querySelector('.buttons button.primary')?.focus(); // and the phone keyboard goes away
+    } else if (area) {
+      field.focus();
+    } else if (field) {
       field.focus();
       if (select) field.setSelectionRange(select[0], select[1]);
       else field.select();
@@ -243,4 +261,44 @@ export async function copyText(text) {
     prev?.focus?.();
     return ok;
   }
+}
+
+/**
+ * Text to copy, in a plain text box: a phone's own long-press selection works there, unlike in
+ * the terminal. Copy takes the selection, or everything when nothing is selected.
+ */
+export async function copySheet(title, text) {
+  const picked = await dialog({
+    title,
+    message: isTouch() ? 'Long-press to select, then Copy. With nothing selected, Copy takes it all.' : null,
+    area: { value: text, readonly: true },
+    pick: (f) => f.value.slice(f.selectionStart, f.selectionEnd) || f.value,
+    buttons: [{ label: 'Close', value: null }, { label: 'Copy', value: true, kind: 'primary' }],
+  });
+  if (picked === null) return;
+  if (await copyText(picked)) toast('Copied');
+  else toast('The browser blocked copying here. Long-press the text and choose Copy instead.', 'warn', 6000);
+}
+
+/** Asks for the text in a normal text box, where long-press, Paste always works. */
+export const pasteSheet = (title) => dialog({
+  title,
+  area: { placeholder: isTouch() ? 'Long-press here and choose Paste' : 'Paste here (Ctrl+V)' },
+  buttons: [{ label: 'Cancel', value: null }, { label: 'Paste', value: true, kind: 'primary' }],
+});
+
+/**
+ * Clipboard text, or null. Desktop browsers hand it over (maybe after asking); phones and
+ * the HA app usually refuse, or hang on a prompt nobody sees, so they get pasteSheet
+ * straight away (opened inside the tap, so the keyboard can come up).
+ */
+export async function readClipboard(title = 'Paste') {
+  if (!isTouch() && navigator.clipboard?.readText) {
+    try {
+      return await navigator.clipboard.readText();
+    } catch {
+      // refused: ask instead
+    }
+  }
+  return pasteSheet(title);
 }

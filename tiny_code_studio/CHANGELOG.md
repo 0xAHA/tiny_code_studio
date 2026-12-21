@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.2
+
+- **Fixed:** copy and paste on phones. The terminal gets a **Copy** key that shows its text in a
+  plain box you can long-press select, and **Paste** opens a box to paste into, since phones
+  and the HA app don't let pages read the clipboard. The editor's Edit menu Cut, Copy and
+  Paste work the same way, and a long-press in the editor opens a menu with them.
+- **Fixed:** commands in the terminal inherited signals the server ignores, so `cmd | head`
+  could print "Broken pipe" errors. They now start with the normal defaults.
+- **New:** Edit → Expand Selection / Shrink Selection, handy on a phone: double-tap a word,
+  then grow the selection to the line, the block and so on.
+- **Changed:** app configs are now mapped with `all_app_configs` (shown as `app_configs`),
+  replacing the deprecated `all_addon_configs` the Supervisor warned about.
+
 ## 0.3.1
 
 - **Fixed:** `ha` commands in the terminal failed with "no such file or directory". The

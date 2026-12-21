@@ -45,8 +45,12 @@ STATIC_DIR = Path(env("TCS_STATIC") or Path(__file__).parent / "static").resolve
 OPTIONS_FILE = Path(env("TCS_OPTIONS", "/data/options.json"))
 PORT = int(env("TCS_PORT", "8099"))
 
-# Folders the app may touch: "label=/path" pairs, comma separated.
-DEFAULT_ROOTS = "homeassistant=/homeassistant,addon_configs=/addon_configs,share=/share,ssl=/ssl"
+# Folders the app may touch: "label=/path" pairs, comma separated. Missing ones are skipped:
+# the Supervisor mounts app configs at /app_configs (older versions: /addon_configs).
+DEFAULT_ROOTS = (
+    "homeassistant=/homeassistant,app_configs=/app_configs,addon_configs=/addon_configs,"
+    "share=/share,ssl=/ssl"
+)
 
 # Only the Supervisor ingress proxy may talk to us, unless told otherwise (dev).
 INGRESS_IPS = {"172.30.32.2", "127.0.0.1", "::1"}

@@ -1,6 +1,6 @@
 # Tiny Code Studio
 
-![version](https://img.shields.io/badge/version-0.3.1-blue)
+![version](https://img.shields.io/badge/version-0.3.2-blue)
 ![RAM](https://img.shields.io/badge/RAM-~20%20MB-brightgreen)
 ![arch](https://img.shields.io/badge/arch-aarch64%20%7C%20amd64-lightgrey)
 

@@ -138,6 +138,14 @@ class Session:
                 os.chdir(cwd)
             except OSError:
                 pass
+            # Python ignores SIGPIPE ("cmd | head" would then print "Broken pipe"), and a server
+            # started in the background ignores Ctrl+C. The shell and its commands inherit what
+            # is ignored, so hand them the defaults.
+            for sig in (signal.SIGPIPE, signal.SIGINT, signal.SIGQUIT, signal.SIGXFSZ):
+                try:
+                    signal.signal(sig, signal.SIG_DFL)
+                except (OSError, ValueError):
+                    pass
             try:
                 os.execvpe(argv[0], argv, env)
             finally:

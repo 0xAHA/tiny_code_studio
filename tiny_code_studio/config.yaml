@@ -1,5 +1,5 @@
 name: Tiny Code Studio
-version: "0.3.1"
+version: "0.3.2"
 slug: tiny_code_studio
 description: Featherweight VS Code-style editor for your config. Big editor energy, tiny RAM bill.
 url: https://github.com/0xAHA/tiny_code_studio/tree/main/tiny_code_studio
@@ -22,7 +22,7 @@ watchdog: tcp://[HOST]:[PORT:8099]
 map:
   - type: homeassistant_config
     read_only: false
-  - type: all_addon_configs
+  - type: all_app_configs
     read_only: false
   - type: share
     read_only: false
