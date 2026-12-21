@@ -9,7 +9,7 @@ import { languageName, monaco } from './monaco.js';
 import { quickOpen } from './quickopen.js';
 import { SearchView } from './search.js';
 import { menuBar } from './menubar.js';
-import { contextMenu, copySheet, copyText, dialog, el, isTouch, readClipboard, toast } from './ui.js';
+import { contextMenu, copySheet, copyText, dialog, el, isTouch, longPressMenus, readClipboard, toast } from './ui.js';
 import { Workspace } from './workspace.js';
 
 const $ = (id) => document.getElementById(id);
@@ -149,7 +149,9 @@ async function boot() {
   let termLoading = null;
   const ensureTerminal = () => {
     if (termView) return Promise.resolve(termView);
-    const file = './terminal.js'; // a variable, so esbuild leaves it as a separate download
+    // A variable, so esbuild leaves it as a separate download. It carries main.js's build stamp
+    // (?v=…), so an update can't pair new code with a cached old terminal.js.
+    const file = `./terminal.js${new URL(import.meta.url).search}`;
     termLoading ||= import(file).then(({ TerminalView }) => {
       termView = new TerminalView($('term-host'), {
         fontSize: Math.max(10, opts.font_size - 1), dark: isDark(), ui: { contextMenu, copyText, copySheet, readClipboard, toast },
@@ -442,6 +444,7 @@ async function boot() {
   // Phones: a long-press in the editor gets our menu, whose Paste works without clipboard
   // access (Monaco's doesn't). Double-tap a word, then Expand Selection to grow it.
   if (isTouch()) {
+    longPressMenus(); // iOS never sends contextmenu on its own
     editor.updateOptions({ contextmenu: false });
     editor.onContextMenu(({ event }) => contextMenu(event.posx, event.posy, [
       ...clipItems(),

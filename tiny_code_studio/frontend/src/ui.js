@@ -33,7 +33,7 @@ export function toast(message, kind = 'info', ms = 3500) {
 export const isTouch = () => matchMedia('(pointer: coarse)').matches;
 
 /**
- * Modal dialog. buttons: [{label, value, kind}] - resolves with the clicked value,
+ * Modal dialog. buttons: [{label, value, kind, run(field)}] - resolves with the clicked value,
  * or null on Escape/backdrop. With `input` (one line) or `area` ({value, readonly,
  * placeholder}: a text box), resolves with the text, or with pick(field) if given.
  */
@@ -80,7 +80,10 @@ export function dialog({ title, message, mono = false, input, select, area, pick
       buttons.map((b) => el('button', {
         class: b.kind || '',
         text: b.label,
-        onclick: () => done(field && b.value !== null ? value() : b.value),
+        onclick: () => {
+          b.run?.(field); // still inside the tap: some phones only allow clipboard writes here
+          done(field && b.value !== null ? value() : b.value);
+        },
       })),
     ));
     const backdrop = el('div', { class: 'backdrop', onmousedown: (e) => e.target === backdrop && done(null) }, box);
@@ -241,26 +244,35 @@ export function fileIcon(name, isDir = false, open = false) {
  * Copy text to the clipboard. Inside Home Assistant the app lives in an iframe where the
  * async clipboard API is often blocked, so fall back to the old execCommand route.
  */
-export async function copyText(text) {
+/** The old way: select the text in a hidden box and "copy". Works in every web view. */
+function execCopy(text) {
+  const prev = document.activeElement;
+  const ta = el('textarea', { readonly: true, style: 'position:fixed;top:0;left:0;width:2px;height:2px;opacity:0;font-size:16px' });
+  ta.value = text;
+  document.body.append(ta);
+  ta.focus({ preventScroll: true });
+  ta.select();
+  ta.setSelectionRange(0, text.length); // iOS ignores select()
+  let ok = false;
   try {
-    await navigator.clipboard.writeText(text);
-    return true;
+    ok = document.execCommand('copy');
   } catch {
-    const prev = document.activeElement;
-    const ta = el('textarea', { style: 'position:fixed;top:0;left:0;opacity:0', readonly: true });
-    ta.value = text;
-    document.body.append(ta);
-    ta.select();
-    let ok = false;
-    try {
-      ok = document.execCommand('copy');
-    } catch {
-      ok = false;
-    }
-    ta.remove();
-    prev?.focus?.();
-    return ok;
+    ok = false;
   }
+  ta.remove();
+  prev?.focus?.({ preventScroll: true });
+  return ok;
+}
+
+/**
+ * Puts text on the clipboard; resolves true if that worked. Call it straight from the tap or
+ * click (not after an await): phones only allow clipboard writes during the tap itself, so on
+ * touch screens the copy happens right here, before anything asynchronous.
+ */
+export function copyText(text) {
+  if (isTouch() && execCopy(text)) return Promise.resolve(true);
+  if (!navigator.clipboard?.writeText) return Promise.resolve(execCopy(text));
+  return navigator.clipboard.writeText(text).then(() => true, () => execCopy(text));
 }
 
 /**
@@ -268,15 +280,20 @@ export async function copyText(text) {
  * the terminal. Copy takes the selection, or everything when nothing is selected.
  */
 export async function copySheet(title, text) {
+  let copying = null;
+  const pick = (f) => f.value.slice(f.selectionStart, f.selectionEnd) || f.value;
   const picked = await dialog({
     title,
     message: isTouch() ? 'Long-press to select, then Copy. With nothing selected, Copy takes it all.' : null,
     area: { value: text, readonly: true },
-    pick: (f) => f.value.slice(f.selectionStart, f.selectionEnd) || f.value,
-    buttons: [{ label: 'Close', value: null }, { label: 'Copy', value: true, kind: 'primary' }],
+    pick,
+    buttons: [
+      { label: 'Close', value: null },
+      { label: 'Copy', value: true, kind: 'primary', run: (f) => { copying = copyText(pick(f)); } },
+    ],
   });
   if (picked === null) return;
-  if (await copyText(picked)) toast('Copied');
+  if (await (copying || copyText(picked))) toast('Copied');
   else toast('The browser blocked copying here. Long-press the text and choose Copy instead.', 'warn', 6000);
 }
 
@@ -301,4 +318,49 @@ export async function readClipboard(title = 'Paste') {
     }
   }
   return pasteSheet(title);
+}
+
+/**
+ * iPhones and iPads never send pages a contextmenu event, so a long-press opened nothing.
+ * On touch screens, a press held still for half a second sends one to whatever was pressed,
+ * and the usual right-click menus open. Android sends its own: whichever comes first wins.
+ * Text boxes are left alone so the phone's own select/copy/paste works there.
+ */
+export function longPressMenus() {
+  if (!isTouch()) return;
+  let timer = null;
+  let press = null;
+  let sentAt = 0;
+  const cancel = () => {
+    clearTimeout(timer);
+    timer = null;
+  };
+  const opts = { capture: true, passive: true };
+  document.addEventListener('touchstart', (e) => {
+    cancel();
+    const t = e.touches[0];
+    if (e.touches.length !== 1 || e.target.closest('input, textarea, [contenteditable], .dialog, .ctxmenu')) return;
+    press = { x: t.clientX, y: t.clientY, target: e.target };
+    timer = setTimeout(() => {
+      timer = null;
+      sentAt = Date.now();
+      press.target.dispatchEvent(new MouseEvent('contextmenu', {
+        bubbles: true, cancelable: true, composed: true, button: 2, clientX: press.x, clientY: press.y,
+      }));
+    }, 500);
+  }, opts);
+  document.addEventListener('touchmove', (e) => {
+    const t = e.touches[0];
+    if (timer && t && Math.hypot(t.clientX - press.x, t.clientY - press.y) > 10) cancel();
+  }, opts);
+  document.addEventListener('touchend', cancel, opts);
+  document.addEventListener('touchcancel', cancel, opts);
+  document.addEventListener('contextmenu', (e) => {
+    if (!e.isTrusted) return; // ours
+    cancel(); // the phone sent its own first
+    if (Date.now() - sentAt < 1000) { // ours went already: don't open a second menu
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  }, true);
 }
