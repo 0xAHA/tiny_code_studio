@@ -23,6 +23,7 @@ no CPU.
 - If Home Assistant changes an open file (for example, saving an automation in the UI), the
   tab reloads. If you have unsaved changes, it warns you instead of overwriting them
 - Upload files by dragging them onto the file tree. Images open in a preview tab
+- A terminal under the editor (see below)
 
 ## Shortcuts
 
@@ -37,6 +38,30 @@ no CPU.
 | Alt+W | Close the tab |
 | Alt+Z | Toggle word wrap |
 | F10 | Open the menu bar (then the arrow keys) |
+| Ctrl+` | Show or hide the terminal |
+
+## Terminal
+
+Open it with Ctrl+`, the terminal button in the status bar, or the **Terminal** menu.
+
+- It's a bash shell inside this app, starting in `/homeassistant` (the same files the
+  editor shows). `ha`, `git`, `curl`, `jq`, `nano` and `python3` are installed, so
+  `ha core check`, `ha core logs` or `ha apps restart <slug>` work as they do in the
+  Terminal & SSH app.
+- **Copy and paste:** select text and press Ctrl+C (or Ctrl+Shift+C) to copy. With no
+  selection, Ctrl+C interrupts the running command as usual. Ctrl+V pastes. Right-click
+  for Copy, Paste, Select All, Clear and Kill.
+- **It keeps running.** Hiding the panel, reloading the page or switching to another Home
+  Assistant page doesn't stop the shell; coming back reconnects with the recent output. A
+  terminal nobody has looked at for 30 minutes is closed. Restarting the app ends it.
+- **Run Active File** (Terminal menu) runs the open `.py` file with `python3` or `.sh`
+  file with `bash`. Right-click a folder in the file tree for **Open in Terminal**.
+- On a phone there's an extra row of keys: Esc, Tab, Ctrl+C, the arrows and Paste.
+- Your home folder (`/data/home`: shell history, `.gitconfig`, `.ssh`) survives updates.
+  Anything else you install with `apk` or `pip` is gone after an update or restart.
+- The terminal needs the app's Supervisor role set to `manager` for the `ha` command, like
+  the official Terminal & SSH app. If you'd rather not have a terminal, switch off the
+  **Terminal** option.
 
 ## Folders
 
@@ -57,5 +82,5 @@ works through the Home Assistant sidebar and is limited to admins.
 
 ## What it doesn't do
 
-There's no terminal, Git integration or VS Code extension marketplace. If you need those,
-use the full Studio Code Server.
+There's no Git panel, debugger or VS Code extension marketplace (`git` works in the
+terminal). If you need those, use the full Studio Code Server.

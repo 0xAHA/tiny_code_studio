@@ -23,6 +23,8 @@ const common = {
 };
 
 await build({ ...common, entryPoints: { main: 'src/main.js' } });
+// The terminal (xterm.js) is its own file, fetched the first time the panel opens.
+await build({ ...common, entryPoints: { terminal: 'src/terminal.js' } });
 // Web workers: the editor worker, plus JSON (Monaco loads it from next to main.js).
 await build({
   ...common,

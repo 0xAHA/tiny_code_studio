@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.0
+
+- **New:** a terminal panel under the editor (Ctrl+`, the status bar button, or the
+  Terminal menu). It opens in your config folder and has the `ha` command, git, curl,
+  jq, nano and Python.
+  - Copy and paste the way you'd expect: Ctrl+C copies when text is selected (and
+    interrupts when nothing is), Ctrl+V pastes, and there's a right-click menu.
+  - The shell keeps running when you hide the panel, reload the page or switch away in
+    Home Assistant. Coming back reattaches with the recent output.
+  - Run the open `.py` or `.sh` file from the Terminal menu, or right-click a folder and
+    pick Open in Terminal.
+  - Phones get an extra row of keys: Esc, Tab, Ctrl+C, arrows and Paste.
+  - Home folder and shell history live in the app's data, so they survive updates.
+  - The terminal code downloads only the first time you open it.
+- The app now asks for Supervisor access with the `manager` role, which the `ha`
+  command needs (the same role as the official Terminal & SSH app). Turn the terminal
+  off with the new `terminal` option if you don't want it.
+- "Copy path" menu items now work inside Home Assistant's sidebar too.
+
 ## 0.2.0
 
 - **Fixed:** the app couldn't reach Home Assistant ("No Home Assistant" in the status bar), so

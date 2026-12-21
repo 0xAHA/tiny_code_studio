@@ -218,3 +218,29 @@ export function fileIcon(name, isDir = false, open = false) {
   const [icon, cls] = ICONS[ext] || ['codicon-file', ''];
   return `codicon ${icon} ${cls}`;
 }
+
+/**
+ * Copy text to the clipboard. Inside Home Assistant the app lives in an iframe where the
+ * async clipboard API is often blocked, so fall back to the old execCommand route.
+ */
+export async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const prev = document.activeElement;
+    const ta = el('textarea', { style: 'position:fixed;top:0;left:0;opacity:0', readonly: true });
+    ta.value = text;
+    document.body.append(ta);
+    ta.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch {
+      ok = false;
+    }
+    ta.remove();
+    prev?.focus?.();
+    return ok;
+  }
+}
