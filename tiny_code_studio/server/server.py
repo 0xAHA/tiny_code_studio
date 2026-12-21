@@ -23,20 +23,35 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-VERSION = os.environ.get("TCS_VERSION", "dev")
-STATIC_DIR = Path(os.environ.get("TCS_STATIC", Path(__file__).parent / "static")).resolve()
-OPTIONS_FILE = Path(os.environ.get("TCS_OPTIONS", "/data/options.json"))
-PORT = int(os.environ.get("TCS_PORT", "8099"))
+# s6-overlay (Home Assistant's base image init) wipes the environment before it
+# starts CMD, keeping a copy here. Without this we'd never see SUPERVISOR_TOKEN.
+S6_ENV_DIR = Path("/run/s6/container_environment")
+
+
+def env(name: str, default: str | None = None) -> str | None:
+    value = os.environ.get(name)
+    if value is not None:
+        return value
+    try:
+        return (S6_ENV_DIR / name).read_text(encoding="utf-8").rstrip("\n")
+    except OSError:
+        return default
+
+
+VERSION = env("TCS_VERSION", "dev")
+STATIC_DIR = Path(env("TCS_STATIC") or Path(__file__).parent / "static").resolve()
+OPTIONS_FILE = Path(env("TCS_OPTIONS", "/data/options.json"))
+PORT = int(env("TCS_PORT", "8099"))
 
 # Folders the app may touch: "label=/path" pairs, comma separated.
 DEFAULT_ROOTS = "homeassistant=/homeassistant,addon_configs=/addon_configs,share=/share,ssl=/ssl"
 
 # Only the Supervisor ingress proxy may talk to us, unless told otherwise (dev).
 INGRESS_IPS = {"172.30.32.2", "127.0.0.1", "::1"}
-ALLOW_ALL_CLIENTS = os.environ.get("TCS_ALLOW_ALL") == "1"
+ALLOW_ALL_CLIENTS = env("TCS_ALLOW_ALL") == "1"
 
-HA_URL = os.environ.get("TCS_HA_URL", "http://supervisor/core/api").rstrip("/")
-HA_TOKEN = os.environ.get("TCS_HA_TOKEN") or os.environ.get("SUPERVISOR_TOKEN", "")
+HA_URL = env("TCS_HA_URL", "http://supervisor/core/api").rstrip("/")
+HA_TOKEN = env("TCS_HA_TOKEN") or env("SUPERVISOR_TOKEN") or env("HASSIO_TOKEN") or ""
 
 MAX_OPEN_BYTES = 5 * 1024 * 1024
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
@@ -83,7 +98,7 @@ OPTIONS = load_options()
 
 def load_roots() -> dict[str, Path]:
     roots: dict[str, Path] = {}
-    for pair in os.environ.get("TCS_ROOTS", DEFAULT_ROOTS).split(","):
+    for pair in env("TCS_ROOTS", DEFAULT_ROOTS).split(","):
         if "=" not in pair:
             continue
         label, path = (p.strip() for p in pair.split("=", 1))
@@ -624,6 +639,10 @@ def main() -> None:
         log.error("No folders mapped - nothing to edit. Check the app configuration.")
     log.info("Tiny Code Studio %s on :%d - folders: %s", VERSION, PORT,
              ", ".join(f"{k}={v}" for k, v in ROOTS.items()) or "none")
+    if HA_TOKEN:
+        log.info("Home Assistant API: token found, talking to %s", HA_URL)
+    else:
+        log.warning("Home Assistant API: no Supervisor token - entity hints, check config and restart are off")
     ThreadingHTTPServer.daemon_threads = True
     httpd = ThreadingHTTPServer(("", PORT), Handler)
     try:

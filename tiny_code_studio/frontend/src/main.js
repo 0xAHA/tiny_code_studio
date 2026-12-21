@@ -7,11 +7,18 @@ import {
 import { languageName, monaco } from './monaco.js';
 import { quickOpen } from './quickopen.js';
 import { SearchView } from './search.js';
-import { el, toast } from './ui.js';
+import { menuBar } from './menubar.js';
+import { dialog, el, toast } from './ui.js';
 import { Workspace } from './workspace.js';
 
 const $ = (id) => document.getElementById(id);
 const mobile = () => innerWidth <= 720;
+
+// Monaco cancels its own pending work all the time (e.g. Safari's clipboard workaround on
+// every tap); those rejections are expected, so keep them out of the console.
+window.addEventListener('unhandledrejection', (e) => {
+  if (e.reason?.name === 'Canceled' || e.reason?.message === 'Canceled') e.preventDefault();
+});
 
 async function boot() {
   let info;
@@ -24,19 +31,22 @@ async function boot() {
   const opts = info.options;
 
   // ---------------------------------------------------------------- theme
+  // Monaco's stock themes leave menus borderless; give them an edge so they don't melt into the page.
+  monaco.editor.defineTheme('tcs-dark', { base: 'vs-dark', inherit: true, rules: [], colors: { 'menu.border': '#454545' } });
+  monaco.editor.defineTheme('tcs-light', { base: 'vs', inherit: true, rules: [], colors: { 'menu.border': '#c8c8c8', 'menu.background': '#ffffff' } });
   const darkQuery = matchMedia('(prefers-color-scheme: dark)');
   const isDark = () => opts.theme === 'dark' || (opts.theme !== 'light' && darkQuery.matches);
   const applyTheme = () => {
     document.body.classList.toggle('theme-dark', isDark());
     document.body.classList.toggle('theme-light', !isDark());
-    monaco.editor.setTheme(isDark() ? 'vs-dark' : 'vs');
+    monaco.editor.setTheme(isDark() ? 'tcs-dark' : 'tcs-light');
   };
   darkQuery.addEventListener('change', applyTheme);
 
   // ---------------------------------------------------------------- editor
   const editor = monaco.editor.create($('editor'), {
     model: null,
-    theme: isDark() ? 'vs-dark' : 'vs',
+    theme: isDark() ? 'tcs-dark' : 'tcs-light',
     automaticLayout: true,
     fontSize: opts.font_size,
     minimap: { enabled: opts.minimap && !mobile() },
@@ -52,6 +62,9 @@ async function boot() {
     smoothScrolling: true,
     quickSuggestions: { other: true, comments: false, strings: true },
     fixedOverflowWidgets: true,
+    // With fixedOverflowWidgets, Monaco parks its context menu in a shadow root outside the
+    // editor, where none of its theme colours reach: the menu came out see-through.
+    useShadowDOM: false,
     mouseWheelZoom: true,
   });
   applyTheme();
@@ -65,7 +78,7 @@ async function boot() {
     onChange: () => updateProblems(),
     onRender: () => {
       explorer?.setDirty(ws.tabs.filter((t) => ws.isDirty(t)).map((t) => t.path));
-      $('title-path').textContent = ws.active ? `— ${ws.active.path}` : '';
+      $('title-path').textContent = ws.active ? ws.active.path : '';
       document.title = ws.active ? `${ws.isDirty(ws.active) ? '● ' : ''}${ws.active.path.split('/').pop()} — Tiny Code Studio` : 'Tiny Code Studio';
       updateStatus();
     },
@@ -128,6 +141,8 @@ async function boot() {
   // ---------------------------------------------------------------- commands
   const hasText = () => ws.active?.kind === 'text';
   const commands = [
+    { id: 'newFile', label: 'File: New File…', run: () => explorer.newEntry(explorer.targetDir(), false) },
+    { id: 'newFolder', label: 'File: New Folder…', run: () => explorer.newEntry(explorer.targetDir(), true) },
     { id: 'save', label: 'File: Save', kb: 'Ctrl+S', keys: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS], run: () => ws.save() },
     { id: 'saveAll', label: 'File: Save All', kb: 'Ctrl+Alt+S', run: () => ws.saveAll() },
     { id: 'revert', label: 'File: Revert to Saved', hidden: () => !hasText(), run: () => ws.revert() },
@@ -183,11 +198,117 @@ async function boot() {
     else if (e.altKey && !mod && e.code === 'KeyW') run = byId.close.run;
     else if (e.altKey && !mod && e.code === 'KeyZ') run = byId.wrap.run;
     else if (e.key === 'F1' && !editor.hasTextFocus()) run = palette;
+    else if (e.key === 'F10' && !mod && !e.shiftKey && !e.altKey) run = menus.focusFirst;
     if (!run) return;
     e.preventDefault();
     e.stopPropagation();
     run();
   }, true);
+
+  // ---------------------------------------------------------------- menu bar
+  const dirtyTabs = () => ws.tabs.filter((t) => ws.isDirty(t));
+  const inEditor = (action) => () => {
+    editor.focus();
+    editor.trigger('menu', action, null);
+  };
+  const cmd = (id, label, extra = {}) => ({ label, kb: byId[id].kb, run: byId[id].run, ...extra });
+  const textItem = (label, action, kb) => ({ label, kb, enabled: hasText, run: inEditor(action) });
+  const ha = { enabled: () => info.ha };
+  const DOCS = 'https://github.com/0xAHA/tiny_code_studio/blob/main/tiny_code_studio/DOCS.md';
+  const menus = menuBar($('menubar'), [
+    { label: 'File', items: [
+      cmd('newFile', 'New File…'),
+      cmd('newFolder', 'New Folder…'),
+      { label: 'Upload Files…', run: () => explorer.pickUpload(explorer.targetDir()) },
+      '-',
+      cmd('quickOpen', 'Open File…'),
+      '-',
+      cmd('save', 'Save', { enabled: () => !!ws.active }),
+      cmd('saveAll', 'Save All', { enabled: () => dirtyTabs().length > 0 }),
+      cmd('revert', 'Revert File', { enabled: () => hasText() && ws.isDirty(ws.active) }),
+      '-',
+      { label: 'Download File', enabled: () => !!ws.active, run: () => window.open(api.rawUrl(ws.active.path, true), '_blank') },
+      cmd('reveal', 'Reveal in Explorer', { enabled: () => !!ws.active }),
+      '-',
+      cmd('close', 'Close Editor', { enabled: () => !!ws.active }),
+      cmd('closeAll', 'Close All Editors', { enabled: () => ws.tabs.length > 0 }),
+    ] },
+    { label: 'Edit', items: [
+      textItem('Undo', 'undo', 'Ctrl+Z'),
+      textItem('Redo', 'redo', 'Ctrl+Y'),
+      '-',
+      textItem('Cut', 'editor.action.clipboardCutAction', 'Ctrl+X'),
+      textItem('Copy', 'editor.action.clipboardCopyAction', 'Ctrl+C'),
+      textItem('Paste', 'editor.action.clipboardPasteAction', 'Ctrl+V'),
+      '-',
+      textItem('Find', 'actions.find', 'Ctrl+F'),
+      textItem('Replace', 'editor.action.startFindReplaceAction', 'Ctrl+H'),
+      cmd('findInFiles', 'Find in Files'),
+      '-',
+      textItem('Toggle Line Comment', 'editor.action.commentLine', 'Ctrl+/'),
+      textItem('Select All', 'editor.action.selectAll', 'Ctrl+A'),
+    ] },
+    { label: 'View', items: [
+      { label: 'Command Palette…', kb: 'Ctrl+Shift+P', run: palette },
+      '-',
+      cmd('explorer', 'Explorer'),
+      cmd('findInFiles', 'Search'),
+      cmd('toggleSidebar', 'Sidebar', { checked: sidebarVisible }),
+      '-',
+      cmd('wrap', 'Word Wrap', { checked: () => editor.getOption(monaco.editor.EditorOption.wordWrap) !== 'off' }),
+      cmd('minimap', 'Minimap', { checked: () => editor.getOption(monaco.editor.EditorOption.minimap).enabled }),
+      '-',
+      textItem('Zoom In', 'editor.action.fontZoomIn', 'Ctrl+Wheel'),
+      textItem('Zoom Out', 'editor.action.fontZoomOut'),
+      textItem('Reset Zoom', 'editor.action.fontZoomReset'),
+    ] },
+    { label: 'Go', items: [
+      cmd('quickOpen', 'Go to File…'),
+      cmd('gotoLine', 'Go to Line…', { enabled: hasText }),
+      '-',
+      textItem('Next Problem', 'editor.action.marker.next', 'F8'),
+      textItem('Previous Problem', 'editor.action.marker.prev', 'Shift+F8'),
+    ] },
+    { label: 'Home Assistant', items: [
+      cmd('haCheck', 'Check Configuration', ha),
+      cmd('haReload', 'Reload All YAML', ha),
+      cmd('haRestart', 'Restart Home Assistant…', ha),
+      '-',
+      cmd('haRefresh', 'Refresh Entities & Actions', ha),
+    ] },
+    { label: 'Help', items: [
+      { label: 'Keyboard Shortcuts', run: showShortcuts },
+      { label: 'Documentation', run: () => window.open(DOCS, '_blank', 'noopener') },
+      { label: 'Report an Issue', run: () => window.open('https://github.com/0xAHA/tiny_code_studio/issues', '_blank', 'noopener') },
+      '-',
+      { label: 'About', run: showAbout },
+    ] },
+  ]);
+
+  function showShortcuts() {
+    const rows = [
+      ['Ctrl+S', 'Save'], ['Ctrl+Alt+S', 'Save all'], ['Alt+W', 'Close tab'],
+      ['Ctrl+P', 'Quick open a file'], ['Ctrl+Shift+P, F1', 'Command palette'], ['Ctrl+G', 'Go to line'],
+      ['Ctrl+F / Ctrl+H', 'Find / replace'], ['Ctrl+Shift+F', 'Search all files'],
+      ['Ctrl+Space', 'Entity & action suggestions'], ['Ctrl+/', 'Toggle comment'],
+      ['F8', 'Next problem'], ['Ctrl+B', 'Toggle sidebar'], ['Alt+Z', 'Toggle word wrap'], ['F10', 'Open the menu bar'],
+    ];
+    dialog({
+      title: 'Keyboard shortcuts',
+      message: rows.map(([k, d]) => `${k.padEnd(18)}${d}`).join('\n'),
+      mono: true,
+      buttons: [{ label: 'Close', value: null, kind: 'primary' }],
+    });
+  }
+
+  function showAbout() {
+    const ent = haState.ok ? `connected, ${haState.entities.length} entities` : info.ha ? 'not reachable right now' : 'no Supervisor token';
+    dialog({
+      title: 'Tiny Code Studio',
+      message: `Version ${info.version}\nHome Assistant: ${ent}`,
+      buttons: [{ label: 'Close', value: null, kind: 'primary' }],
+    });
+  }
 
   // ---------------------------------------------------------------- HA buttons
   $('ha-actions').hidden = !info.ha;
