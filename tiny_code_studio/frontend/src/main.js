@@ -560,6 +560,35 @@ async function boot() {
   });
   updateHa();
 
+  // ---------------------------------------------------------------- keep the page drawn
+  // HA's panel fades the app's frame in once it has loaded, and some phone browsers don't paint
+  // what was laid out while it was invisible until something nudges them (opening HA's menu
+  // did). So nudge: lay out and repaint after the fade-in, and whenever the page comes back.
+  let wasMobile = mobile();
+  const relayout = (repaint = false) => {
+    for (const node of [document.documentElement, document.body, $('app'), $('workbench')]) {
+      node.scrollTop = 0; // a focused field can scroll even an overflow:hidden box
+      node.scrollLeft = 0;
+    }
+    if (mobile() !== wasMobile) {
+      wasMobile = mobile();
+      if (wasMobile) setSidebar(false); // turned narrow: the sidebar would cover everything
+    }
+    editor.layout();
+    editor.render(true);
+    termView?.fitSoon();
+    if (!repaint) return;
+    const app = $('app');
+    app.style.transform = 'translateZ(0)';
+    setTimeout(() => { app.style.transform = ''; }, 50);
+  };
+  for (const ms of [300, 900, 2000]) setTimeout(() => relayout(true), ms);
+  window.addEventListener('pageshow', () => relayout(true));
+  window.addEventListener('focus', () => relayout(true));
+  document.addEventListener('visibilitychange', () => document.hidden || relayout(true));
+  window.addEventListener('resize', () => relayout());
+  window.addEventListener('orientationchange', () => setTimeout(() => relayout(true), 300));
+
   // ---------------------------------------------------------------- go
   await explorer.init(info.roots);
   await ws.restore();
