@@ -27,6 +27,7 @@ RUN apk add --no-cache bash bash-completion curl git jq less nano ncurses openss
     && chmod a+x /usr/bin/ha
 
 COPY rootfs/ /
+RUN chmod a+x /usr/local/bin/ha
 WORKDIR /app
 COPY server/ /app/
 COPY --from=frontend /src/dist /app/static
