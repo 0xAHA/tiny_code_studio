@@ -45,6 +45,7 @@ export class TerminalView {
     });
     this.resizer = new ResizeObserver(() => this.fitSoon());
     this.resizer.observe(host);
+    this.touchScroll();
     this.retry = 0;
     this.ended = false;
     this.fitNow();
@@ -216,6 +217,86 @@ export class TerminalView {
       : { esc: '\x1b', tab: '\t', ctrlc: '\x03', ctrld: '\x04' }[name];
     if (seq) this.send(`0${seq}`);
     this.term.focus();
+  }
+
+  // ------------------------------------------------------------ touch
+
+  /**
+   * Swipe to scroll. xterm 6 has no touch scrolling (and ignores wheel events made by script),
+   * so finger drags are turned into lines here: scrollback normally, arrow keys in full-screen
+   * apps such as less or nano, the way a mouse wheel works there. A flick coasts, like the editor.
+   */
+  touchScroll() {
+    const host = this.host;
+    let drag = null; // { y, moving } from the first finger down
+    let lastY = 0;
+    let lastT = 0;
+    let speed = 0; // px per ms, positive = towards newer output
+    let carry = 0; // pixels not yet worth a whole line
+    let fling = 0;
+    const scroll = (dy) => {
+      const screen = host.querySelector('.xterm-screen');
+      const cell = (screen?.getBoundingClientRect().height || 0) / this.term.rows || 17;
+      carry += dy;
+      const lines = Math.trunc(carry / cell);
+      if (!lines) return;
+      carry -= lines * cell;
+      if (this.term.buffer.active.type === 'alternate') {
+        const arrow = `\x1b${this.term.modes.applicationCursorKeysMode ? 'O' : '['}${lines < 0 ? 'A' : 'B'}`;
+        this.send(`0${arrow.repeat(Math.min(Math.abs(lines), 40))}`);
+      } else {
+        this.term.scrollLines(lines);
+      }
+    };
+    const stopFling = () => {
+      cancelAnimationFrame(fling);
+      fling = 0;
+    };
+    host.addEventListener('touchstart', (e) => {
+      stopFling();
+      carry = 0;
+      drag = e.touches.length === 1 ? { y: e.touches[0].clientY, moving: false } : null;
+    }, { passive: true });
+    host.addEventListener('touchmove', (e) => {
+      if (!drag || e.touches.length !== 1) return;
+      const y = e.touches[0].clientY;
+      if (!drag.moving) {
+        if (Math.abs(y - drag.y) < 8) return; // still a tap or a long-press
+        drag.moving = true;
+        lastY = y;
+        lastT = e.timeStamp;
+        speed = 0;
+      }
+      if (e.cancelable) e.preventDefault();
+      const dy = lastY - y;
+      const dt = Math.max(1, e.timeStamp - lastT);
+      speed = 0.8 * (dy / dt) + 0.2 * speed;
+      lastY = y;
+      lastT = e.timeStamp;
+      if (dy) scroll(dy);
+    }, { passive: false });
+    host.addEventListener('touchend', (e) => {
+      const flick = drag?.moving && e.timeStamp - lastT < 80 && Math.abs(speed) > 0.3;
+      drag = null;
+      if (!flick) return;
+      let v = speed;
+      let prev = performance.now();
+      const step = (now) => {
+        const dt = Math.min(50, now - prev);
+        prev = now;
+        v *= 0.996 ** dt; // about half the speed every 170 ms
+        if (Math.abs(v) < 0.05) {
+          fling = 0;
+          return;
+        }
+        scroll(v * dt);
+        fling = requestAnimationFrame(step);
+      };
+      fling = requestAnimationFrame(step);
+    });
+    host.addEventListener('touchcancel', () => {
+      drag = null;
+    });
   }
 
   // ------------------------------------------------------------ looks

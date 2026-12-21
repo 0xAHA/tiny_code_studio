@@ -133,6 +133,8 @@ body.panel-max #panel { flex: 1; max-height: none; }
 .panel-title > span:nth-child(2) { color: var(--fg-strong); }
 #term-host { flex: 1; min-height: 0; padding: 2px 0 0 12px; overflow: hidden; }
 #term-host .xterm { height: 100%; }
+/* Swipes scroll the terminal (terminal.js), so the browser shouldn't pan or zoom here. */
+#term-host { touch-action: none; }
 #term-host .xterm-viewport { background-color: transparent !important; } /* xterm.css paints it black */
 #term-host .xterm-viewport { scrollbar-width: thin; }
 #term-keys { display: none; gap: 3px; padding: 0 6px 4px; flex: none; overflow-x: auto; }

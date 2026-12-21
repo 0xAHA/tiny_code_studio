@@ -57,6 +57,7 @@ Open it with Ctrl+`, the terminal button in the status bar, or the **Terminal** 
 - **Run Active File** (Terminal menu) runs the open `.py` file with `python3` or `.sh`
   file with `bash`. Right-click a folder in the file tree for **Open in Terminal**.
 - On a phone there's an extra row of keys: Esc, Tab, Ctrl+C, the arrows, Copy and Paste.
+  Swipe to scroll back through the output (in `less` or `nano` a swipe moves through the file).
   A terminal can't be selected by touch, so **Copy** shows its text in a plain box: long-press
   to select, then Copy (nothing selected copies it all). Long-press the terminal, the editor,
   a file or a tab for its menu. **Paste** opens a box to long-press

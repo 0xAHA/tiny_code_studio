@@ -1,5 +1,5 @@
 name: Tiny Code Studio
-version: "0.3.3"
+version: "0.3.4"
 slug: tiny_code_studio
 description: Featherweight VS Code-style editor for your config. Big editor energy, tiny RAM bill.
 url: https://github.com/0xAHA/tiny_code_studio/tree/main/tiny_code_studio

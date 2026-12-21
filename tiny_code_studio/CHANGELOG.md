@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.4
+
+- **New:** swipe to scroll the terminal on phones and tablets, with flicks that coast like
+  the editor's. In full-screen programs such as `less` or `nano`, a swipe moves through
+  the file instead (it sends arrow keys, as a mouse wheel does there).
+- **Fixed:** on phones the app could stay half-drawn until HA's ☰ menu was opened. Once
+  HA has faded the app in, it now lays itself out and repaints, and again whenever you come
+  back to it. Turning the window narrow also folds the sidebar away.
+
 ## 0.3.3
 
 - **Fixed:** after an update, phones could keep running the previous version's code for up
